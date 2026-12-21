@@ -1,5 +1,6 @@
 #include "switch_buttons.h"
 
+#include "../gtav_guest.h"
 #include "gfx_movie.h"
 #include "read_patches.h"
 #include "rpf.h"
@@ -9,8 +10,10 @@
 #include <rex/filesystem/entry.h>
 #include <rex/filesystem/file.h>
 #include <rex/filesystem/read_filter.h>
+#include <rex/hook.h>
 #include <rex/logging.h>
 #include <rex/platform.h>
+#include <rex/ppc.h>
 #include <rex/system/kernel_state.h>
 #include <rex/system/xmemory.h>
 
@@ -33,6 +36,7 @@ constexpr bool kSwitchButtonsDefault = false;
 REXCVAR_DEFINE_BOOL(gtav_switch_buttons, kSwitchButtonsDefault, "GTAV",
                     "Switch button glyphs in the game's prompts and texts (read when the game starts)");
 REXCVAR_DECLARE(bool, input_xbox_layout);
+REXCVAR_DECLARE(bool, gtav_switch_accept_cancel);
 
 namespace gtav::menu {
 
@@ -135,4 +139,70 @@ void InstallSwitchButtons() {
   rex::filesystem::SetSizeExtension(ExtraSize);
 }
 
+namespace {
+
+uint8_t* WritableGuestRange(uint32_t address, uint32_t size) {
+  if (!address || !size || address > UINT32_MAX - (size - 1)) return nullptr;
+  auto* memory = REX_KERNEL_MEMORY();
+  auto* heap = memory->LookupHeap(address);
+  const uint32_t last = address + size - 1;
+  if (!heap || memory->LookupHeap(last) != heap) return nullptr;
+  if (heap->QueryRangeAccess(address, last) != rex::memory::PageAccess::kReadWrite) return nullptr;
+  return memory->TranslateVirtual<uint8_t*>(address);
+}
+
+}  // namespace
+
+void PatchInstructionalAction(uint8_t* base, uint32_t action, uint32_t loader) {
+  using gtav::guest::Get;
+
+  // In TU27 Scaleform, instructional_buttons.gfx (50273 bytes), pause_menu_instructional_buttons.gfx (47453),
+  // and store_instructional_buttons.gfx (51641) share the same 0x2DDE-byte DoInitAction AVM1 block.
+  // Checking the movie size from the loader header (loader + 0x278) ensures only instructional_buttons.gfx
+  // is patched, enabling Rockstar's built-in 30 <-> 31 swap while keeping OVERRIDE_BUTTON_SWAP intact.
+  constexpr uint32_t kActionVtable = 0x820D6C94;
+  constexpr uint32_t kDataVtable = 0x820D74E0;
+  constexpr uint32_t kMovieSize = 50273;
+  constexpr uint32_t kActionSize = 0x2DDE;
+  constexpr uint32_t kPatternAt = 0x1E3D;
+  constexpr uint32_t kPatchAt = 0x1E42;
+  constexpr std::array<uint8_t, 17> kPattern = {
+      0x4E, 0x12, 0x9D, 0x02, 0x00, 0x41, 0x00, 0x96, 0x07, 0x00, 0x04, 0x02, 0x07, 0x1E, 0x00, 0x00, 0x00,
+  };
+
+  const auto* a = WritableGuestRange(action, 8);
+  if (!a || Get(a) != kActionVtable) return;
+
+  const auto* l = WritableGuestRange(loader, 0x29C);
+  if (!l || Get(l + 0x278) != kMovieSize) return;
+
+  // GFX version 8, uncompressed GFX signature.
+  if (Get(l + 0x27C) != 8 || (Get(l + 0x298) & 0x11) != 0x10) return;
+
+  const auto* d = WritableGuestRange(Get(a + 4), 16);
+  if (!d || Get(d) != kDataVtable || Get(d + 12) != kActionSize) return;
+
+  const uint32_t address = Get(d + 8);
+  auto* bytes = WritableGuestRange(address, kActionSize);
+  if (!bytes || bytes[kPatchAt] == 0x00) return;
+
+  const auto* end = bytes + kActionSize;
+  const auto* first = std::search(static_cast<const uint8_t*>(bytes), end, kPattern.begin(), kPattern.end());
+  if (first != bytes + kPatternAt) return;
+  if (std::search(first + 1, end, kPattern.begin(), kPattern.end()) != end) return;
+
+  bytes[kPatchAt] = 0x00;
+  gtav::guest::Mark(base, address + kPatchAt, 1);
+  REXLOG_INFO("[buttons] instructional_buttons.gfx AVM1 accept/cancel patched");
+}
+
 }  // namespace gtav::menu
+
+REX_EXTERN(__imp__sub_83668510);
+REX_HOOK_RAW(sub_83668510) {
+  const uint32_t action = ctx.r3.u32;
+  const uint32_t loader = ctx.r4.u32;
+  __imp__sub_83668510(ctx, base);
+  if (REXCVAR_GET(gtav_switch_buttons) && REXCVAR_GET(input_xbox_layout) && REXCVAR_GET(gtav_switch_accept_cancel))
+    gtav::menu::PatchInstructionalAction(base, action, loader);
+}
