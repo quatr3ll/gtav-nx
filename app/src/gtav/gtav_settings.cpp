@@ -72,6 +72,7 @@ constexpr std::string_view kSettings[] = {
     "input_gyro_sensitivity",
     "input_rumble_strength",
     "input_xbox_layout",
+    "gtav_switch_accept_cancel",
 #endif
 };
 

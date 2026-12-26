@@ -14,6 +14,8 @@
 #include <rex/ui/switch_imgui_input.h>
 #include <rex/ui/windowed_app_context_switch.h>
 
+#include <atomic>
+
 #include <switch.h>
 
 #include "rex/ui/switch_saltynx.h"
@@ -199,6 +201,14 @@ static_assert(kButtonA == HidNpadButton_A && kButtonB == HidNpadButton_B &&
                   kButtonRight == HidNpadButton_Right && kButtonBottom == HidNpadButton_Down,
               "switch_imgui_input.h: the bits do not match libnx HidNpadButton");
 
+namespace {
+std::atomic<int> g_ui_confirm_by_position{-1};
+}  // namespace
+
+void SetUiConfirmByPosition(bool by_position) {
+  g_ui_confirm_by_position.store(by_position ? 1 : 0, std::memory_order_relaxed);
+}
+
 void ReadUiEntry(UiEntry& output, float touch_to_logical_x, float touch_to_logical_y) {
   // Only called by ImGuiDrawer::Draw, on the UI thread, so the state can be
   // static. The PadState is our own: the game's input driver reads its own from
@@ -217,7 +227,8 @@ void ReadUiEntry(UiEntry& output, float touch_to_logical_x, float touch_to_logic
   }
 
   output = UiEntry{};
-  output.per_position = rex::input::nx::FaceButtonsByPosition();
+  const int override_pos = g_ui_confirm_by_position.load(std::memory_order_relaxed);
+  output.per_position = override_pos >= 0 ? (override_pos != 0) : rex::input::nx::FaceButtonsByPosition();
   padUpdate(&gamepad);
   output.connected_gamepad = padIsConnected(&gamepad);
   if (output.connected_gamepad) {

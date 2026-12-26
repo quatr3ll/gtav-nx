@@ -142,6 +142,11 @@ bool ButtonsByPosition() {
 #endif
 }
 
+bool SwapMenuAcceptCancel() {
+  static const bool swap = ButtonsByPosition() && REXCVAR_GET(gtav_switch_accept_cancel);
+  return swap;
+}
+
 void InstallSwitchButtons() {
   if (!REXCVAR_GET(gtav_switch_buttons)) return;
   rex::filesystem::SetReadFilter(Filter);
@@ -164,7 +169,7 @@ uint8_t* WritableGuestRange(uint32_t address, uint32_t size) {
 }  // namespace
 
 bool SwapButtonIcons() {
-  return ButtonsByPosition() && REXCVAR_GET(gtav_switch_buttons) && REXCVAR_GET(gtav_switch_accept_cancel);
+  return SwapMenuAcceptCancel() && REXCVAR_GET(gtav_switch_buttons);
 }
 
 template <typename Fn>

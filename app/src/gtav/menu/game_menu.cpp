@@ -120,7 +120,7 @@ constexpr Label MakeLabel(std::string_view name, const char* english, const char
   return {Joaat(name, true), english, russian};
 }
 
-constexpr std::array<Label, 40> kLabels = {{
+constexpr std::array<Label, 41> kLabels = {{
     MakeLabel("GTAVNX_PANE_GFX", "Graphics", "Графика"),
     MakeLabel("GTAVNX_RES", "Resolution (after restart)", "Разрешение (после перезапуска)"),
     MakeLabel("GTAVNX_RES_0", "768x432", "768x432"),
@@ -160,7 +160,8 @@ constexpr std::array<Label, 40> kLabels = {{
     MakeLabel("GTAVNX_SUBSIZE", "Subtitle size", "Размер субтитров"),
     MakeLabel("GTAVNX_BUTTONS", "Button layout (after restart)", "Раскладка кнопок (после перезапуска)"),
     MakeLabel("GTAVNX_BUTTONS_0", "Nintendo", "Nintendo"),
-    MakeLabel("GTAVNX_BUTTONS_1", "Xbox", "Xbox"),
+    MakeLabel("GTAVNX_BUTTONS_1", "Xbox (Switch menus)", "Xbox (меню Switch)"),
+    MakeLabel("GTAVNX_BUTTONS_2", "Xbox", "Xbox"),
 }};
 
 constexpr size_t LabelIndex(std::string_view name) {
@@ -223,11 +224,13 @@ Cvars ReadCvars() {
   c.gyro_sensitivity = REXCVAR_GET(input_gyro_sensitivity);
   c.rumble_strength = REXCVAR_GET(input_rumble_strength);
   c.xbox_buttons = REXCVAR_GET(input_xbox_layout);
+  c.switch_accept_cancel = REXCVAR_GET(gtav_switch_accept_cancel);
 #else
   c.gyro_mode = 0;
   c.gyro_sensitivity = 1.0;
   c.rumble_strength = 100;
   c.xbox_buttons = false;
+  c.switch_accept_cancel = false;
 #endif
   return c;
 }
@@ -255,6 +258,7 @@ void WriteCvars(const Cvars& c) {
   REXCVAR_SET(input_gyro_sensitivity, c.gyro_sensitivity);
   REXCVAR_SET(input_rumble_strength, c.rumble_strength);
   REXCVAR_SET(input_xbox_layout, c.xbox_buttons);
+  REXCVAR_SET(gtav_switch_accept_cancel, c.switch_accept_cancel);
 #endif
 }
 
@@ -311,7 +315,7 @@ bool FindPreferences() {
   return true;
 }
 
-bool SwapAcceptCancel() { return ButtonsByPosition() && REXCVAR_GET(gtav_switch_accept_cancel); }
+bool SwapAcceptCancel() { return SwapMenuAcceptCancel(); }
 
 bool InstallAcceptCancel(const std::filesystem::path& game_root, const std::filesystem::path& update_root) {
   if (!SwapAcceptCancel()) return false;
@@ -466,6 +470,7 @@ void RestoreControlDefaults(uint8_t* base) {
   rex::cvar::ResetToDefault("input_gyro_sensitivity");
   rex::cvar::ResetToDefault("input_rumble_strength");
   rex::cvar::ResetToDefault("input_xbox_layout");
+  rex::cvar::ResetToDefault("gtav_switch_accept_cancel");
   ShowRows(base + kPreferences, ReadCvars());
   settings::Save();
   REXLOG_INFO("[menu] gyro, rumble and button layout restored to the defaults");

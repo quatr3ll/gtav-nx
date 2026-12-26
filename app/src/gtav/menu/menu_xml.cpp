@@ -178,7 +178,7 @@ std::optional<std::string> PatchPauseMenu(std::string_view xml, bool gyro_rows, 
     return {};
 
   if (gyro_rows) {
-    if (!FreeInvertLookList(text) || !ReplaceList(text, kMenuRows[kButtonsRow], 2)) return {};
+    if (!FreeInvertLookList(text) || !ReplaceList(text, kMenuRows[kButtonsRow], kButtonLayoutModes)) return {};
     const size_t controls = FindOnce(text, kControlsScreen);
     if (controls == std::string::npos) return {};
     const size_t items_end = text.find("</MenuItems>", controls);
@@ -257,7 +257,7 @@ int ToPref(int row, const Cvars& c) {
     case 10: return NearestStep(int(kRadarScales.size()), c.radar_scale, [](int i) { return kRadarScales[size_t(i)]; });
     case 11:
       return NearestStep(int(kSubtitleScales.size()), c.subtitle_scale, [](int i) { return kSubtitleScales[size_t(i)]; });
-    case kButtonsRow: return c.xbox_buttons;
+    case kButtonsRow: return !c.xbox_buttons ? 0 : (c.switch_accept_cancel ? 1 : 2);
     case kFrameRateRow: return c.sixty_fps && c.frame_generation == 0;
   }
   return 0;
@@ -281,7 +281,10 @@ void FromPref(int row, int value, Cvars& c) {
     case kRumbleRow: c.rumble_strength = std::clamp(value, 0, kSliderTop) * 10; break;
     case 10: c.radar_scale = kRadarScales[size_t(std::clamp(value, 0, int(kRadarScales.size()) - 1))]; break;
     case 11: c.subtitle_scale = kSubtitleScales[size_t(std::clamp(value, 0, int(kSubtitleScales.size()) - 1))]; break;
-    case kButtonsRow: c.xbox_buttons = value != 0; break;
+    case kButtonsRow:
+      c.xbox_buttons = value != 0;
+      c.switch_accept_cancel = value != 2;
+      break;
     case kFrameRateRow: c.sixty_fps = value != 0; break;
   }
 }

@@ -46,7 +46,7 @@ once, except the two marked "after restart".
 | Graphics | Frame rate | 30 (default), as on the Xbox 360, or up to 60. 60 is meant for an overclocked console: at stock clocks there is seldom room for more than 30. We checked it only in the Mac build, not on a console yet. With frame generation on it stays at 30: the made-up frames fill the rest. |
 | Controls | Rumble strength | From none to full (default). It takes the place of the game's Vibration switch. |
 | Controls | Gyro aiming, Gyro sensitivity | Aim by moving the console while the game aims (ZL). On by default. |
-| Controls | Button layout (after restart) | Nintendo (default): the buttons go by their letters, so the Switch's A is the game's A. Xbox: they go by their places, as on an Xbox 360 controller. In both, A confirms and B goes back in the menus. |
+| Controls | Button layout (after restart) | Nintendo (default): the buttons go by their letters, so the Switch's A is the game's A. Xbox (Switch menus): by their places in gameplay, as on an Xbox 360 controller, while A confirms and B goes back in the menus and phone. Xbox: by their places everywhere, including the menus and phone (B confirms, A goes back). |
 | Display | Radar size, Subtitle size | Normal (default), Large or Extra Large. |
 | Display | Language | The game's language. The first start takes the console's language; after that the game keeps your choice. |
 

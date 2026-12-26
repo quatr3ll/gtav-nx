@@ -2,11 +2,16 @@
 
 #include "game_menu.h"
 #include "gtav_cheats.h"
+#include "menu/switch_buttons.h"
 
 #include <rex/cvar.h>
 #include <rex/logging.h>
+#include <rex/platform.h>
 #include <rex/runtime.h>
 #include <rex/ui/imgui_drawer.h>
+#if REX_PLATFORM_SWITCH
+#include <rex/ui/switch_imgui_input.h>
+#endif
 #include <rex/ui/keybinds.h>
 #include <rex/ui/ui_event.h>
 #include <rex/ui/virtual_key.h>
@@ -295,9 +300,15 @@ void Rows(std::vector<Setting>& rows, int language_row, const std::string&) {
 }
 
 blur::GameMenuTab Tab(int language_row) {
-  if (language_row == kRussian)
-    return {"Чит-меню", "Вверх/вниз: выбор   Влево/вправо: вариант   A: выполнить   L/R: вкладки   +: закрыть"};
-  return {"Cheats", "Up/Down: choose   Left/Right: option   A: do it   L/R: tabs   +: close"};
+  const bool b_confirm = gtav::menu::ButtonsByPosition() && !gtav::menu::SwapMenuAcceptCancel();
+  if (language_row == kRussian) {
+    return {"Чит-меню",
+            b_confirm ? "Вверх/вниз: выбор   Влево/вправо: вариант   B: выполнить   L/R: вкладки   +: закрыть"
+                      : "Вверх/вниз: выбор   Влево/вправо: вариант   A: выполнить   L/R: вкладки   +: закрыть"};
+  }
+  return {"Cheats",
+          b_confirm ? "Up/Down: choose   Left/Right: option   B: do it   L/R: tabs   +: close"
+                    : "Up/Down: choose   Left/Right: option   A: do it   L/R: tabs   +: close"};
 }
 
 std::string Value(const Setting& row) {
@@ -330,6 +341,9 @@ rex::ui::VirtualKey KeyOf(const std::string& name) {
 
 void GtavInstallCheatMenu(rex::ui::ImGuiDrawer* drawer) {
   g_input = drawer;
+#if REX_PLATFORM_SWITCH
+  rex::ui::nx::SetUiConfirmByPosition(gtav::menu::ButtonsByPosition() && !gtav::menu::SwapMenuAcceptCancel());
+#endif
   blur::SetGameMenuRows(Rows);
   blur::SetGameMenuTab(Tab);
   blur::SetGameMenuValue(Value);
